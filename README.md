@@ -1,204 +1,159 @@
 # templet-cli-plus
 
-> 一个融合了多种实用指令的脚手架工具，整合了项目模板管理、GitHub 代理克隆、端口管理等常用功能，让开发更高效。
+现代 Node.js ESM CLI 工具（命令别名 `temp`），集成项目模板初始化、Git 仓库克隆、批量替换远程地址、端口进程管理与自身更新检查。
 
 [![npm version](https://img.shields.io/npm/v/templet-cli-plus.svg)](https://www.npmjs.com/package/templet-cli-plus)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Node Version](https://img.shields.io/badge/node-%3E%3D14.0.0-brightgreen.svg)](https://nodejs.org/)
+[![Node Version](https://img.shields.io/badge/node-%3E%3D20.0.0-brightgreen.svg)](https://nodejs.org/)
 
-## ✨ 特性
+## 环境要求
 
-- 🚀 **快速创建项目** - 通过模板快速初始化项目，支持交互式配置
-- 📦 **模板管理** - 查看和管理可用的项目模板列表
-- 🌐 **GitHub 代理克隆** - 支持通过代理克隆 GitHub 仓库，解决网络问题
-- 🔄 **远程仓库替换** - 批量替换项目中的远程仓库地址
-- 🔪 **端口管理** - 快速终止占用指定端口的进程
-- 🔄 **自动更新** - 检查并更新 CLI 工具到最新版本
-- 📝 **交互式配置** - 友好的命令行交互界面
+- Node.js `>= 20.0.0`
+- pnpm `>= 8.0.0`
 
-## 📋 系统要求
-
-- Node.js >= 14.0.0
-- pnpm >= 8.0.0
-
-## 📦 安装
-
-### 安装 pnpm（如果还没有安装）
+## 安装
 
 ```bash
-npm install -g pnpm
+pnpm install -g templet-cli-plus
 ```
 
-### 安装 templet-cli-plus
+或使用 npm：
 
 ```bash
-pnpm install templet-cli-plus -g
+npm install -g templet-cli-plus
 ```
 
-## 🚀 快速开始
+## 命令说明
 
-### 查看版本
+全局选项（适用于主程序）：
 
-```bash
-    temp -v
-# 或
-temp --version
-```
+| 选项              | 说明            |
+| ----------------- | --------------- |
+| `-v`, `--version` | 查看 CLI 版本号 |
 
-### 查看帮助
+### `temp list`
 
-```bash
-temp help
-```
-
-## 📖 使用指南
-
-### 1. 查看模板列表
-
-查看所有可用的项目模板：
+查看所有可用模板列表。
 
 ```bash
 temp list
 ```
 
-### 2. 初始化项目（交互式）
+### `temp init [-p, --proxy <url>]`
 
-通过交互式界面选择模板并配置项目信息：
+交互式选择模板并初始化项目。
+
+| 选项                  | 说明                 |
+| --------------------- | -------------------- |
+| `-p`, `--proxy <url>` | Git 代理地址（可选） |
 
 ```bash
 temp init
+temp init --proxy https://mirror.example.com
 ```
 
-执行后会引导你：
+### `temp create <templateName> <projectName> [-p, --proxy <url>]`
 
-- 选择项目模板
-- 输入项目名称
-- 设置项目版本
-- 填写项目描述
-- 设置作者信息
+指定模板与项目名称，快速创建项目。
 
-### 3. 快速创建项目
-
-直接通过命令行参数创建项目：
-
-```bash
-temp create <templateName> <projectName>
-```
-
-**参数说明：**
-
-- `templateName` - 模板名称（可通过 `temp list` 查看可用模板）
-- `projectName` - 项目名称
-
-**示例：**
+| 参数 / 选项           | 说明                                |
+| --------------------- | ----------------------------------- |
+| `templateName`        | 模板名称（可通过 `temp list` 查看） |
+| `projectName`         | 项目名称                            |
+| `-p`, `--proxy <url>` | Git 代理地址（可选）                |
 
 ```bash
 temp create react-template my-app
+temp create react-template my-app -p https://mirror.example.com
 ```
 
-### 4. GitHub 代理克隆
+### `temp clone <url> [-p, --proxy <url>]`
 
-通过代理克隆 GitHub 仓库，解决网络访问问题：
+克隆 Git 仓库。可通过 `--proxy` 或环境变量 `TEMP_GIT_PROXY` 设置代理前缀；对 GitLab、Gitee 地址会自动跳过代理。
 
-```bash
-temp clone <githubUrl>
-```
-
-**参数说明：**
-
-- `githubUrl` - GitHub 仓库地址
-
-**示例：**
+| 参数 / 选项           | 说明                                          |
+| --------------------- | --------------------------------------------- |
+| `url`                 | Git 仓库地址                                  |
+| `-p`, `--proxy <url>` | Git 代理地址（可选，优先于 `TEMP_GIT_PROXY`） |
 
 ```bash
 temp clone https://github.com/username/repository.git
+temp clone https://github.com/username/repository.git --proxy https://mirror.example.com
 ```
 
-### 5. 替换远程仓库地址
+### `temp replace <url>`
 
-批量替换当前目录下所有 Git 仓库的远程地址：
+批量替换当前目录下所有子 Git 仓库的 `origin` 远程地址。
 
-```bash
-temp replace <originUrl>
-```
-
-**参数说明：**
-
-- `originUrl` - 新的远程仓库地址（GitHub 用户地址，不是具体仓库地址）
-
-**示例：**
+| 参数  | 说明             |
+| ----- | ---------------- |
+| `url` | 新的远程仓库地址 |
 
 ```bash
 temp replace https://github.com/your-username
 ```
 
-### 6. 终止端口进程
+### `temp kill <port>`
 
-快速终止占用指定端口的进程：
+查杀占用指定端口（`1`–`65535`）的进程，支持 macOS、Linux 与 Windows。
 
-```bash
-temp kill <port>
-```
-
-**参数说明：**
-
-- `port` - 端口号
-
-**示例：**
+| 参数   | 说明   |
+| ------ | ------ |
+| `port` | 端口号 |
 
 ```bash
 temp kill 8080
 ```
 
-### 7. 更新 CLI 工具
+### `temp update`
 
-检查并更新 `templet-cli-plus` 到最新版本：
+检查并将 CLI 更新到 npm 上的最新版本。更新检查仅在执行该命令时进行，不会在其他命令执行前阻塞。
 
 ```bash
 temp update
 ```
 
-## 📝 命令列表
+### `temp help`
 
-| 命令                            | 说明                 | 示例                                          |
-| ------------------------------- | -------------------- | --------------------------------------------- |
-| `temp -v` / `temp --version`    | 查看版本号           | `temp -v`                                     |
-| `temp help`                     | 查看帮助信息         | `temp help`                                   |
-| `temp list`                     | 查看模板列表         | `temp list`                                   |
-| `temp init`                     | 交互式初始化项目     | `temp init`                                   |
-| `temp create <template> <name>` | 快速创建项目         | `temp create react-template my-app`           |
-| `temp clone <url>`              | 代理克隆 GitHub 仓库 | `temp clone https://github.com/user/repo.git` |
-| `temp replace <url>`            | 替换远程仓库地址     | `temp replace https://github.com/username`    |
-| `temp kill <port>`              | 终止端口进程         | `temp kill 8080`                              |
-| `temp update`                   | 更新 CLI 工具        | `temp update`                                 |
+查看命令列表与说明。
 
-## 🤝 贡献
+```bash
+temp help
+```
 
-欢迎提交 Issue 和 Pull Request！
+## 环境变量
 
-1. Fork 本仓库
-2. 创建特性分支 (`git checkout -b feature/AmazingFeature`)
-3. 提交更改 (`git commit -m 'feat: 添加新功能'`)
-4. 推送到分支 (`git push origin feature/AmazingFeature`)
-5. 开启 Pull Request
+| 变量             | 说明                                                                                |
+| ---------------- | ----------------------------------------------------------------------------------- |
+| `TEMP_GIT_PROXY` | 可选。未传入 `--proxy` 时使用的默认 Git 代理前缀，例如 `https://mirror.example.com` |
 
-## 📄 许可证
+## 本地开发
+
+克隆本仓库并安装依赖后，可使用以下脚本：
+
+| 脚本                 | 说明                       |
+| -------------------- | -------------------------- |
+| `pnpm dev`           | tsup watch 模式            |
+| `pnpm build`         | 构建，输出至 `dist/cli.js` |
+| `pnpm typecheck`     | TypeScript 类型检查        |
+| `pnpm lint`          | ESLint 检查                |
+| `pnpm format:check`  | Prettier 格式校验          |
+| `pnpm test`          | Vitest 单元测试            |
+| `pnpm test:coverage` | Vitest 单元测试与覆盖率    |
+
+## 许可证
 
 本项目采用 [MIT](LICENSE) 许可证。
 
-## 👤 作者
+## 作者
 
 **xcy960815**
 
 - GitHub: [@xcy960815](https://github.com/xcy960815)
-- Email: 18763006837@163.com
+- Email: [18763006837@163.com](mailto:18763006837@163.com)
 
-## 🔗 相关链接
+## 相关链接
 
 - [GitHub 仓库](https://github.com/xcy960815/templet-cli-plus)
 - [问题反馈](https://github.com/xcy960815/templet-cli-plus/issues)
 - [npm 包](https://www.npmjs.com/package/templet-cli-plus)
-
----
-
-如果这个项目对你有帮助，请给个 ⭐ Star 支持一下！

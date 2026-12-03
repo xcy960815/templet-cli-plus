@@ -1,21 +1,21 @@
 {
   "compilerOptions": {
-    "baseUrl": ".",
-    "target": "es6",
+    "target": "ES2022",
     "module": "ESNext",
+    "moduleResolution": "Bundler",
     "strict": true,
-    "sourceMap": false,
-    "noImplicitAny": false,
-    "moduleResolution": "node",
+    "noEmit": true,
     "esModuleInterop": true,
-    "forceConsistentCasingInFileNames": true,
-    "experimentalDecorators": true,
+    "skipLibCheck": true,
     "resolveJsonModule": true,
-    "lib": ["es6", "dom"],
+    "isolatedModules": true,
+    "forceConsistentCasingInFileNames": true,
+    "types": ["node"],
+    "baseUrl": ".",
     "paths": {
       "@/*": ["src/*"]
     }
   },
-  "include": ["src/**/*", "__tests__/**/*"],
-  "exclude": ["bin", "node_modules"]
+  "include": ["src/**/*", "tests/**/*"],
+  "exclude": ["dist", "node_modules"]
 }
