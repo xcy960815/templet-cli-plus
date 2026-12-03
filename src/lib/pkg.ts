@@ -10,6 +10,7 @@ export interface CliPackageInfo {
 }
 
 let cachedPkg: CliPackageInfo | undefined
+let cachedCliRootDir: string | undefined
 
 function findPackageJsonPath(): string {
   let dir = path.dirname(fileURLToPath(import.meta.url))
@@ -25,6 +26,13 @@ function findPackageJsonPath(): string {
     dir = parent
   }
   throw new Error('无法找到 package.json')
+}
+
+export function getCliRootDir(): string {
+  if (!cachedCliRootDir) {
+    cachedCliRootDir = path.dirname(findPackageJsonPath())
+  }
+  return cachedCliRootDir
 }
 
 function parseCliPackageInfo(parsed: unknown): CliPackageInfo {

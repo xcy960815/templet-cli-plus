@@ -1,12 +1,12 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { formatTimestampSuffix, runCreateCommand, updateTargetPackageJson } from '@/commands/create'
-import { getTemplateList } from '@/lib/templates'
+import { execa } from 'execa'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { formatTimestampSuffix, runCreateCommand } from '@/commands/create'
 
-vi.mock('@/lib/templates', () => ({
-  getTemplateList: vi.fn(),
+vi.mock('execa', () => ({
+  execa: vi.fn(),
 }))
 
 describe('formatTimestampSuffix', () => {
@@ -17,73 +17,78 @@ describe('formatTimestampSuffix', () => {
   })
 })
 
-describe('updateTargetPackageJson', () => {
-  let projectDir: string
-
-  afterEach(() => {
-    if (projectDir) {
-      rmSync(projectDir, { recursive: true, force: true })
-    }
-  })
-
-  it('removes homepage and bugs and updates project metadata', async () => {
-    projectDir = mkdtempSync(path.join(os.tmpdir(), 'create-pkg-'))
-    writeFileSync(
-      path.join(projectDir, 'package.json'),
-      JSON.stringify(
-        {
-          name: 'old-name',
-          version: '0.0.1',
-          homepage: 'https://example.com',
-          bugs: { url: 'https://example.com/issues' },
-          description: 'old',
-          author: 'old author',
-        },
-        null,
-        2
-      )
-    )
-
-    await updateTargetPackageJson(projectDir, {
-      projectName: 'new-name',
-      version: '2.0.0',
-      description: 'new description',
-      author: 'New Author',
-    })
-
-    const updated = JSON.parse(readFileSync(path.join(projectDir, 'package.json'), 'utf-8')) as {
-      name: string
-      version: string
-      description: string
-      author: string
-      homepage?: string
-      bugs?: unknown
-    }
-    expect(updated.name).toBe('new-name')
-    expect(updated.version).toBe('2.0.0')
-    expect(updated.description).toBe('new description')
-    expect(updated.author).toBe('New Author')
-    expect(updated.homepage).toBeUndefined()
-    expect(updated.bugs).toBeUndefined()
-  })
-})
-
 describe('runCreateCommand', () => {
-  afterEach(() => {
-    vi.restoreAllMocks()
-    vi.clearAllMocks()
+  let workDir: string
+
+  beforeEach(() => {
+    workDir = mkdtempSync(path.join(os.tmpdir(), 'create-cmd-'))
+    vi.spyOn(process, 'cwd').mockReturnValue(workDir)
   })
 
-  it('prints template table and throws when template name is missing', async () => {
-    vi.mocked(getTemplateList).mockResolvedValue({
-      vue: { desc: 'Vue template', downloadUrl: 'https://example.com/vue' },
-    })
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined)
+  afterEach(() => {
+    rmSync(workDir, { recursive: true, force: true })
+    vi.restoreAllMocks()
+    vi.mocked(execa).mockReset()
+  })
 
-    await expect(runCreateCommand('missing-template', 'my-app')).rejects.toThrow(
-      '模板 "missing-template" 不存在'
+  it('initializes git with -y --git --no-install via execa', async () => {
+    vi.mocked(execa).mockResolvedValueOnce({ exitCode: 0 } as Awaited<ReturnType<typeof execa>>)
+
+    await runCreateCommand('git-init-app', {
+      yes: true,
+      git: true,
+      install: false,
+    })
+
+    const projectDir = path.join(workDir, 'git-init-app')
+    expect(existsSync(projectDir)).toBe(true)
+    expect(vi.mocked(execa)).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(execa)).toHaveBeenCalledWith('git', ['init'], {
+      cwd: projectDir,
+      stdio: 'pipe',
+    })
+  })
+
+  it('scaffolds full project with -y --all --pm pnpm --no-install without calling execa', async () => {
+    await runCreateCommand('my-vue-app', {
+      yes: true,
+      all: true,
+      pm: 'pnpm',
+      install: false,
+    })
+
+    const projectDir = path.join(workDir, 'my-vue-app')
+    expect(existsSync(projectDir)).toBe(true)
+    expect(existsSync(path.join(projectDir, 'package.json'))).toBe(true)
+    expect(existsSync(path.join(projectDir, 'src/App.vue'))).toBe(true)
+
+    const pkg = JSON.parse(readFileSync(path.join(projectDir, 'package.json'), 'utf-8')) as {
+      name: string
+    }
+    expect(pkg.name).toBe('my-vue-app')
+    expect(vi.mocked(execa)).not.toHaveBeenCalled()
+  })
+
+  it('throws when target directory already exists in -y mode', async () => {
+    mkdirSync(path.join(workDir, 'duplicate-app'))
+    await expect(runCreateCommand('duplicate-app', { yes: true })).rejects.toThrow(
+      '目录 "duplicate-app" 已存在'
     )
-    expect(logSpy).toHaveBeenCalled()
-    logSpy.mockRestore()
+  })
+
+  it('throws for invalid project names', async () => {
+    await expect(runCreateCommand('bad/name', { yes: true })).rejects.toThrow(
+      '项目名称只能包含字母、数字、连字符和下划线'
+    )
+    await expect(runCreateCommand('""', { yes: true })).rejects.toThrow(
+      '项目名称只能包含字母、数字、连字符和下划线'
+    )
+    await expect(runCreateCommand('', { yes: true })).rejects.toThrow('项目名称不能为空')
+  })
+
+  it('throws for unsupported --pm value', async () => {
+    await expect(runCreateCommand('valid-name', { yes: true, pm: 'pip' })).rejects.toThrow(
+      '不支持的包管理器: pip'
+    )
   })
 })

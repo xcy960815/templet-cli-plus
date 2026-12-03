@@ -1,16 +1,29 @@
 import { existsSync } from 'node:fs'
-import { readFile, rm, writeFile } from 'node:fs/promises'
+import { rm } from 'node:fs/promises'
 import path from 'node:path'
 import { execa } from 'execa'
 import pc from 'picocolors'
-import { NPM_REGISTRY } from '@/lib/constants'
-import { cloneRepo } from '@/lib/git'
-import { promptFolderConflict, promptProjectInfo, type ProjectAnswers } from '@/lib/prompts'
-import { getTemplateList, type TemplateItem, type TemplateMap } from '@/lib/templates'
-import { printKeyValueTable } from '@/lib/table'
+import {
+  detectPackageManager,
+  formatRunCommand,
+  getInstallArgs,
+  validatePackageManager,
+  type PackageManager,
+} from '@/lib/pm'
+import { promptFolderConflict, promptScaffoldOptions, validateProjectName } from '@/lib/prompts'
+import { scaffoldVueProject, type VueFeatures } from '@/lib/scaffold'
 
-function isPkgObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
+export interface CreateCommandOptions {
+  ts?: boolean
+  router?: boolean
+  pinia?: boolean
+  lint?: boolean
+  vitest?: boolean
+  all?: boolean
+  pm?: string
+  install?: boolean
+  git?: boolean
+  yes?: boolean
 }
 
 export function formatTimestampSuffix(projectName: string, now = new Date()): string {
@@ -20,57 +33,66 @@ export function formatTimestampSuffix(projectName: string, now = new Date()): st
   return `${projectName}-${date}-${time}`
 }
 
-export async function updateTargetPackageJson(
-  projectDir: string,
-  answers: ProjectAnswers
+export async function runCreateCommand(
+  projectName?: string,
+  options: CreateCommandOptions = {}
 ): Promise<void> {
-  const pkgPath = path.join(projectDir, 'package.json')
-  let raw: string
-  try {
-    raw = await readFile(pkgPath, 'utf8')
-  } catch {
-    return
+  if (projectName !== undefined) {
+    const nameResult = validateProjectName(projectName)
+    if (nameResult !== true) {
+      throw new Error(nameResult)
+    }
   }
-  const parsed: unknown = JSON.parse(raw)
-  if (!isPkgObject(parsed)) {
-    return
+
+  const validatedPm: PackageManager = options.pm
+    ? validatePackageManager(options.pm)
+    : detectPackageManager()
+
+  const enableAll = Boolean(options.all)
+  const defaultFeatures: VueFeatures = {
+    ts: enableAll || Boolean(options.ts),
+    router: enableAll || Boolean(options.router),
+    pinia: enableAll || Boolean(options.pinia),
+    lint: enableAll || Boolean(options.lint),
+    vitest: enableAll || Boolean(options.vitest),
   }
-  delete parsed.homepage
-  delete parsed.bugs
-  parsed.name = answers.projectName
-  parsed.version = answers.version
-  parsed.description = answers.description
-  parsed.author = answers.author
-  await writeFile(pkgPath, `${JSON.stringify(parsed, null, 2)}\n`)
-}
 
-function printTemplateTable(templateList: TemplateMap): void {
-  const rows = Object.fromEntries(
-    Object.entries(templateList).map(([name, item]) => [name, item.desc])
-  )
-  printKeyValueTable(rows, ['模板名称', '模板描述'])
-}
+  let targetName: string
+  let features: VueFeatures
+  let packageManager: PackageManager
+  let initGit: boolean
+  let installDeps: boolean
 
-function requireTemplate(templateName: string, templateList: TemplateMap): TemplateItem {
-  const template = templateList[templateName]
-  if (!template) {
-    printTemplateTable(templateList)
-    throw new Error(`模板 "${templateName}" 不存在`)
+  if (options.yes) {
+    targetName = projectName?.trim() || 'vue-project'
+    features = defaultFeatures
+    packageManager = validatedPm
+    initGit = Boolean(options.git)
+    installDeps = options.install !== false
+  } else {
+    const prompted = await promptScaffoldOptions({
+      defaultProjectName: projectName?.trim(),
+      needProjectName: !projectName,
+      defaultFeatures,
+      defaultPm: validatedPm,
+      askGit: options.git === undefined,
+      askInstall: options.install === undefined,
+    })
+    targetName = prompted.projectName
+    features = prompted.features
+    packageManager = prompted.packageManager
+    initGit = options.git !== undefined ? Boolean(options.git) : prompted.initGit
+    installDeps = options.install === false ? false : prompted.installDeps
   }
-  return template
-}
 
-async function scaffoldProject(
-  template: TemplateItem,
-  answers: ProjectAnswers,
-  proxy?: string
-): Promise<void> {
-  let targetName = answers.projectName
-  const targetDir = path.resolve(process.cwd(), targetName)
-  if (existsSync(targetDir)) {
+  const initialDir = path.resolve(process.cwd(), targetName)
+  if (existsSync(initialDir)) {
+    if (options.yes) {
+      throw new Error(`目录 "${targetName}" 已存在`)
+    }
     const action = await promptFolderConflict(targetName)
     if (action === 'delete') {
-      await rm(targetDir, { recursive: true, force: true })
+      await rm(initialDir, { recursive: true, force: true })
     } else if (action === 'rename') {
       targetName = formatTimestampSuffix(targetName)
     } else {
@@ -80,37 +102,44 @@ async function scaffoldProject(
   }
 
   const resolvedDir = path.resolve(process.cwd(), targetName)
-  const [repoUrl, branch] = template.downloadUrl.split('#')
-  await cloneRepo(repoUrl, targetName, { proxy, shallow: true, branch: branch || undefined })
-  await rm(path.join(resolvedDir, '.git'), { recursive: true, force: true })
-  await updateTargetPackageJson(resolvedDir, { ...answers, projectName: targetName })
+  scaffoldVueProject({
+    projectName: targetName,
+    targetDir: resolvedDir,
+    features,
+    packageManager,
+  })
 
-  try {
-    await execa('npm', ['install', '--registry', NPM_REGISTRY], {
-      cwd: resolvedDir,
-      stdio: 'inherit',
-    })
-  } catch {
-    console.error(pc.red('安装依赖失败，请手动进入目录执行 npm install'))
+  if (initGit) {
+    try {
+      await execa('git', ['init'], { cwd: resolvedDir, stdio: 'pipe' })
+    } catch {
+      console.log(pc.yellow('Git 初始化失败，可稍后手动执行 git init'))
+    }
   }
-  console.log(`cd ${targetName}`)
-  console.log('npm run dev')
-}
 
-export async function runInitCommand(options?: { proxy?: string }): Promise<void> {
-  const templateList = await getTemplateList()
-  const answers = await promptProjectInfo({ templates: Object.keys(templateList) })
-  const template = requireTemplate(answers.templateName!, templateList)
-  await scaffoldProject(template, answers, options?.proxy)
-}
+  if (installDeps) {
+    try {
+      await execa(packageManager, getInstallArgs(packageManager), {
+        cwd: resolvedDir,
+        stdio: 'inherit',
+      })
+    } catch {
+      console.error(pc.red(`安装依赖失败，请手动进入目录执行安装命令`))
+    }
+  }
 
-export async function runCreateCommand(
-  templateName: string,
-  projectName: string,
-  options?: { proxy?: string }
-): Promise<void> {
-  const templateList = await getTemplateList()
-  const template = requireTemplate(templateName, templateList)
-  const answers = await promptProjectInfo({ defaultProjectName: projectName })
-  await scaffoldProject(template, answers, options?.proxy)
+  console.log(pc.green(`  cd ${targetName}`))
+  if (!installDeps) {
+    console.log(pc.cyan(`  ${packageManager} ${getInstallArgs(packageManager).join(' ')}`))
+  }
+  console.log(pc.cyan(`  ${formatRunCommand(packageManager, 'dev')}`))
+  if (features.ts) {
+    console.log(pc.cyan(`  ${formatRunCommand(packageManager, 'typecheck')}`))
+  }
+  if (features.lint) {
+    console.log(pc.cyan(`  ${formatRunCommand(packageManager, 'lint')}`))
+  }
+  if (features.vitest) {
+    console.log(pc.cyan(`  ${formatRunCommand(packageManager, 'test:unit')}`))
+  }
 }

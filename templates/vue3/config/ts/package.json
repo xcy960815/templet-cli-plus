@@ -1,0 +1,11 @@
+{
+  "scripts": {
+    "build": "vue-tsc --noEmit && vite build",
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.0",
+    "typescript": "~5.7.2",
+    "vue-tsc": "^2.2.0"
+  }
+}

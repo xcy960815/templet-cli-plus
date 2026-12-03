@@ -1,6 +1,6 @@
 # templet-cli-plus
 
-现代 Node.js ESM CLI 工具（命令别名 `temp`），集成项目模板初始化、Git 仓库克隆、批量替换远程地址、端口进程管理与自身更新检查。
+现代 Node.js ESM CLI 工具（命令别名 `temp`），内置 Vue 3 组合式项目脚手架（对标 `create-vue`：支持交互式或参数化勾选 TypeScript、Vue Router、Pinia、ESLint + Prettier、Vitest），并集成 Git 仓库代理克隆、批量替换远程地址、端口进程管理与自身更新检查。
 
 [![npm version](https://img.shields.io/npm/v/templet-cli-plus.svg)](https://www.npmjs.com/package/templet-cli-plus)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
@@ -31,40 +31,36 @@ npm install -g templet-cli-plus
 | ----------------- | --------------- |
 | `-v`, `--version` | 查看 CLI 版本号 |
 
-### `temp list`
+### `temp init [projectName]`
 
-查看所有可用模板列表。
+交互式创建 Vue 3 项目：可选择项目名称，勾选 TypeScript、Vue Router、Pinia、ESLint + Prettier、Vitest，选择包管理器（`pnpm` / `npm` / `yarn` / `bun`），以及是否初始化 Git 与安装依赖。也可通过下方共用参数预设默认值，或使用 `-y` / `--yes` 跳过交互。
 
-```bash
-temp list
-```
+### `temp create [projectName]`
 
-### `temp init [-p, --proxy <url>]`
+创建 Vue 3 项目：支持通过命令行参数直接生成项目；未传参数或未使用非交互模式时，同样会进入交互配置流程。选项与 `init` 共用（见下表）。
 
-交互式选择模板并初始化项目。
+#### `init` 与 `create` 共用参数
 
-| 选项                  | 说明                 |
-| --------------------- | -------------------- |
-| `-p`, `--proxy <url>` | Git 代理地址（可选） |
+| 选项 / 参数           | 说明                                                                      |
+| --------------------- | ------------------------------------------------------------------------- |
+| `--ts`                | 启用 TypeScript（`vue-tsc` + `tsconfig.json`）                            |
+| `--router`            | 启用 Vue Router                                                           |
+| `--pinia` / `--store` | 启用 Pinia 状态管理                                                       |
+| `--lint`              | 启用 ESLint 9 + Prettier                                                  |
+| `--vitest`            | 启用 Vitest + `@vue/test-utils` 单元测试                                  |
+| `--all`               | 启用以上全部 5 项特性                                                     |
+| `--pm <manager>`      | 指定包管理器（`pnpm` / `npm` / `yarn` / `bun`，默认自动检测当前包管理器） |
+| `--no-install`        | 跳过依赖安装                                                              |
+| `--git`               | 初始化 Git 仓库                                                           |
+| `-y`, `--yes`         | 跳过交互确认，直接使用命令行参数与默认值创建                              |
+| `projectName`         | 项目名称（可选；省略时进入交互填写）                                      |
+
+**示例：**
 
 ```bash
 temp init
-temp init --proxy https://mirror.example.com
-```
-
-### `temp create <templateName> <projectName> [-p, --proxy <url>]`
-
-指定模板与项目名称，快速创建项目。
-
-| 参数 / 选项           | 说明                                |
-| --------------------- | ----------------------------------- |
-| `templateName`        | 模板名称（可通过 `temp list` 查看） |
-| `projectName`         | 项目名称                            |
-| `-p`, `--proxy <url>` | Git 代理地址（可选）                |
-
-```bash
-temp create react-template my-app
-temp create react-template my-app -p https://mirror.example.com
+temp create my-vue-app --all --pm pnpm -y
+temp create my-app --ts --router --store --no-install -y
 ```
 
 ### `temp clone <url> [-p, --proxy <url>]`

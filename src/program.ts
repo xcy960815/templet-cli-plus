@@ -1,10 +1,9 @@
 import { Command } from 'commander'
 import semver from 'semver'
 import { runCloneCommand } from '@/commands/clone'
-import { runCreateCommand, runInitCommand } from '@/commands/create'
+import { runCreateCommand, type CreateCommandOptions } from '@/commands/create'
 import { runHelpCommand } from '@/commands/help'
 import { runKillCommand } from '@/commands/kill'
-import { runListCommand } from '@/commands/list'
 import { runReplaceCommand } from '@/commands/replace'
 import { runUpdateCommand } from '@/commands/update'
 import { getCliBinName, readCliPackageJson } from '@/lib/pkg'
@@ -21,28 +20,49 @@ export function checkNodeVersion(): void {
   }
 }
 
+type CreateCliOptions = CreateCommandOptions & { store?: boolean }
+
+function withCreateOptions(cmd: Command): Command {
+  return cmd
+    .option('--ts', '启用 TypeScript')
+    .option('--router', '启用 Vue Router')
+    .option('--pinia', '启用 Pinia 状态管理')
+    .option('--store', '同 --pinia，作为别名')
+    .option('--lint', '启用 ESLint + Prettier')
+    .option('--vitest', '启用 Vitest 单元测试')
+    .option('--all', '启用全部特性')
+    .option('--pm <manager>', '指定包管理器: pnpm/npm/yarn/bun')
+    .option('--no-install', '跳过依赖安装')
+    .option('--git', '初始化 Git 仓库')
+    .option('-y, --yes', '跳过交互确认，直接使用参数与默认值')
+}
+
 export function createProgram(): Command {
   const pkg = readCliPackageJson()
   const program = new Command()
   program.name(getCliBinName(pkg)).version(pkg.version, '-v, --version').description(pkg.name)
 
-  program
-    .command('create <templateName> <projectName>')
-    .description('通过指定模板创建项目')
-    .option('-p, --proxy <url>', 'Git 代理地址')
-    .action(async (templateName: string, projectName: string, opts: { proxy?: string }) => {
-      await runCreateCommand(templateName, projectName, { proxy: opts.proxy })
-    })
-
-  program
-    .command('init')
-    .description('交互式选择模板并创建项目')
-    .option('-p, --proxy <url>', 'Git 代理地址')
-    .action(async (opts: { proxy?: string }) => {
-      await runInitCommand({ proxy: opts.proxy })
-    })
-
-  program.command('list').description('查看所有模板列表').action(runListCommand)
+  for (const [name, desc] of [
+    ['create', '创建 Vue 3 项目'],
+    ['init', '交互式创建 Vue 3 项目'],
+  ] as const) {
+    withCreateOptions(program.command(`${name} [projectName]`).description(desc)).action(
+      async (projectName: string | undefined, opts: CreateCliOptions) => {
+        await runCreateCommand(projectName, {
+          ts: opts.ts,
+          router: opts.router,
+          pinia: Boolean(opts.pinia || opts.store),
+          lint: opts.lint,
+          vitest: opts.vitest,
+          all: opts.all,
+          pm: opts.pm,
+          install: opts.install,
+          git: opts.git,
+          yes: opts.yes,
+        })
+      }
+    )
+  }
 
   program
     .command('clone <url>')

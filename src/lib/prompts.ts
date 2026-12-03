@@ -1,17 +1,27 @@
-import { confirm, input, select } from '@inquirer/prompts'
-import os from 'node:os'
+import { checkbox, confirm, input, select } from '@inquirer/prompts'
 import pc from 'picocolors'
-import semver from 'semver'
-
-export interface ProjectAnswers {
-  templateName?: string
-  projectName: string
-  version: string
-  description: string
-  author: string
-}
+import type { PackageManager } from './pm'
+import { PACKAGE_MANAGERS } from './pm'
+import type { VueFeatures } from './scaffold'
 
 export type FolderConflictAction = 'delete' | 'rename' | 'cancel'
+
+export interface ScaffoldPromptInput {
+  defaultProjectName?: string
+  needProjectName: boolean
+  defaultFeatures: VueFeatures
+  defaultPm: PackageManager
+  askGit: boolean
+  askInstall: boolean
+}
+
+export interface ScaffoldPromptResult {
+  projectName: string
+  features: VueFeatures
+  packageManager: PackageManager
+  initGit: boolean
+  installDeps: boolean
+}
 
 export function validateProjectName(inputValue: string): true | string {
   const trimmed = inputValue.trim()
@@ -23,31 +33,6 @@ export function validateProjectName(inputValue: string): true | string {
   }
   if (!/^[a-zA-Z0-9_-]+$/.test(trimmed)) {
     return '项目名称只能包含字母、数字、连字符和下划线'
-  }
-  return true
-}
-
-export function validateVersion(inputValue: string): true | string {
-  const trimmed = inputValue.trim()
-  if (!trimmed) {
-    return '版本号不能为空'
-  }
-  if (semver.valid(trimmed) === null) {
-    return '请输入有效的语义化版本号（例如：1.0.0）'
-  }
-  return true
-}
-
-export function validateAuthor(inputValue: string): true | string {
-  const trimmed = inputValue.trim()
-  if (!trimmed) {
-    return '作者名称不能为空'
-  }
-  if (trimmed.length > 50) {
-    return '作者名称不能超过 50 个字符'
-  }
-  if (!/^[\u4e00-\u9fa5a-zA-Z0-9_\s-]+$/.test(trimmed)) {
-    return '作者名称只能包含中文、英文、数字、下划线、空格和连字符'
   }
   return true
 }
@@ -68,58 +53,60 @@ export function validateReplaceUrl(inputValue: string): true | string {
   return true
 }
 
-function defaultAuthor(): string {
-  try {
-    return os.userInfo().username || 'anonymous'
-  } catch {
-    return 'anonymous'
-  }
-}
-
-export async function promptProjectInfo(options: {
-  templates?: string[]
-  defaultProjectName?: string
-}): Promise<ProjectAnswers> {
-  let templateName: string | undefined
-  if (options.templates) {
-    if (options.templates.length === 0) {
-      throw new Error('未找到可用的模板列表')
-    }
-    templateName = await select({
-      message: pc.cyan('请选择模版版本:'),
-      choices: options.templates.map((name) => ({ name, value: name })),
-    })
+export async function promptScaffoldOptions(
+  opts: ScaffoldPromptInput
+): Promise<ScaffoldPromptResult> {
+  let projectName = opts.defaultProjectName?.trim() || 'vue-project'
+  if (opts.needProjectName) {
+    projectName = (
+      await input({
+        message: pc.cyan('请输入项目名称:'),
+        default: opts.defaultProjectName || 'vue-project',
+        validate: validateProjectName,
+      })
+    ).trim()
   }
 
-  const projectName = await input({
-    message: pc.cyan('请输入项目名称:'),
-    default: options.defaultProjectName || 'project',
-    validate: validateProjectName,
+  const selected = await checkbox({
+    message: pc.cyan('选择需要启用的功能特性:'),
+    choices: [
+      { name: 'TypeScript', value: 'ts', checked: opts.defaultFeatures.ts },
+      { name: 'Vue Router', value: 'router', checked: opts.defaultFeatures.router },
+      { name: 'Pinia（状态管理）', value: 'pinia', checked: opts.defaultFeatures.pinia },
+      { name: 'ESLint + Prettier', value: 'lint', checked: opts.defaultFeatures.lint },
+      { name: 'Vitest（单元测试）', value: 'vitest', checked: opts.defaultFeatures.vitest },
+    ],
   })
 
-  const version = await input({
-    message: pc.cyan('请输入项目版本号:'),
-    default: '1.0.0',
-    validate: validateVersion,
-  })
-
-  const description = await input({
-    message: pc.cyan('请输入项目描述:'),
-  })
-
-  const author = await input({
-    message: pc.cyan('请输入项目作者名称:'),
-    default: defaultAuthor(),
-    validate: validateAuthor,
-  })
-
-  return {
-    ...(templateName !== undefined ? { templateName } : {}),
-    projectName: projectName.trim(),
-    version: version.trim(),
-    description,
-    author: author.trim(),
+  const features: VueFeatures = {
+    ts: selected.includes('ts'),
+    router: selected.includes('router'),
+    pinia: selected.includes('pinia'),
+    lint: selected.includes('lint'),
+    vitest: selected.includes('vitest'),
   }
+
+  const packageManager = await select<PackageManager>({
+    message: pc.cyan('选择包管理器:'),
+    default: opts.defaultPm,
+    choices: PACKAGE_MANAGERS.map((value) => ({ name: value, value })),
+  })
+
+  const initGit = opts.askGit
+    ? await confirm({
+        message: pc.cyan('是否初始化 Git 仓库?'),
+        default: false,
+      })
+    : true
+
+  const installDeps = opts.askInstall
+    ? await confirm({
+        message: pc.cyan('是否立即安装依赖?'),
+        default: true,
+      })
+    : false
+
+  return { projectName, features, packageManager, initGit, installDeps }
 }
 
 export async function promptFolderConflict(folderName: string): Promise<FolderConflictAction> {
