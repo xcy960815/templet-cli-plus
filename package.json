@@ -16,6 +16,9 @@
     "dev": "tsup --watch",
     "build": "tsup",
     "cli": "node ./dist/cli.js",
+    "link:global": "pnpm build && pnpm link --global",
+    "unlink:global": "pnpm unlink --global templet-cli-plus",
+    "dev:global": "pnpm build && pnpm link --global && tsup --watch",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src tests",
     "format": "prettier --write .",
@@ -42,9 +45,14 @@
     "node": ">=20.0.0",
     "pnpm": ">=8.0.0"
   },
-  "packageManager": "pnpm@8.15.0",
+  "packageManager": "pnpm@10.33.0",
   "volta": {
     "node": "20.20.2"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
   },
   "lint-staged": {
     "*.{ts,js,mjs,cjs}": [

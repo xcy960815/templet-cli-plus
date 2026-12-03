@@ -127,15 +127,18 @@ temp help
 
 克隆本仓库并安装依赖后，可使用以下脚本：
 
-| 脚本                 | 说明                       |
-| -------------------- | -------------------------- |
-| `pnpm dev`           | tsup watch 模式            |
-| `pnpm build`         | 构建，输出至 `dist/cli.js` |
-| `pnpm typecheck`     | TypeScript 类型检查        |
-| `pnpm lint`          | ESLint 检查                |
-| `pnpm format:check`  | Prettier 格式校验          |
-| `pnpm test`          | Vitest 单元测试            |
-| `pnpm test:coverage` | Vitest 单元测试与覆盖率    |
+| 脚本                 | 说明                                |
+| -------------------- | ----------------------------------- |
+| `pnpm dev`           | tsup watch 模式                     |
+| `pnpm build`         | 构建，输出至 `dist/cli.js`          |
+| `pnpm link:global`   | 构建并全局注册 `temp` 命令          |
+| `pnpm dev:global`    | 全局注册 `temp` 并开启 watch 热更新 |
+| `pnpm unlink:global` | 取消全局 `temp` 链接                |
+| `pnpm typecheck`     | TypeScript 类型检查                 |
+| `pnpm lint`          | ESLint 检查                         |
+| `pnpm format:check`  | Prettier 格式校验                   |
+| `pnpm test`          | Vitest 单元测试                     |
+| `pnpm test:coverage` | Vitest 单元测试与覆盖率             |
 
 ## 许可证
 

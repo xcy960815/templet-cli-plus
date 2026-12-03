@@ -114,8 +114,7 @@ describe('runKillCommand', () => {
     })
     expect(execaMock).toHaveBeenNthCalledWith(2, 'kill', ['4242'], { reject: false })
     const killCall = execaMock.mock.calls[1] as unknown as
-      | [string, string[], { reject: false }]
-      | undefined
+      [string, string[], { reject: false }] | undefined
     expect(killCall?.[2]).toBeDefined()
     expect(killCall?.[2]).not.toHaveProperty('shell', true)
   })
